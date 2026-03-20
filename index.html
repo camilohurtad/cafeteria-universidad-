@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Campus Café PRO</title>
+
+<style>
+:root{
+--primary:#6366f1;--bg:#f1f5f9;
+--dis:#ef4444;--dir:#8b5cf6;--prof:#3b82f6;--est:#10b981;
+}
+body{font-family:Arial;background:var(--bg);margin:0}
+.nav{background:var(--primary);color:#fff;padding:15px;display:flex;justify-content:space-between}
+.container{max-width:1000px;margin:auto;padding:20px}
+.card{background:#fff;padding:20px;border-radius:10px;margin-bottom:20px}
+.hidden{display:none}
+.btn{padding:10px;border:none;border-radius:6px;cursor:pointer;margin:5px}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-ok{background:#10b981;color:#fff}
+.btn-no{background:#ef4444;color:#fff}
+.menu{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.item{border:1px solid #ccc;padding:10px;text-align:center;border-radius:8px}
+</style>
+</head>
+
+<body>
+
+<div class="nav">
+<h2>☕ Campus Café PRO</h2>
+<button class="btn" onclick="verCajero()">Cajero</button>
+</div>
+
+<div class="container">
+
+<!-- REGISTRO -->
+<div id="registro" class="card">
+<h3>Nuevo Turno</h3>
+
+<input id="nombre" placeholder="Nombre" oninput="this.value=this.value.replace(/[0-9]/g,'')"><br><br>
+<input id="codigo" placeholder="Código" oninput="this.value=this.value.replace(/\D/g,'')"><br><br>
+
+<button onclick="setTipo(1,'Discapacitado')">Discapacitado</button>
+<button onclick="setTipo(2,'Directivo')">Directivo</button>
+<button onclick="setTipo(3,'Profesor')">Profesor</button>
+<button onclick="setTipo(4,'Estudiante')">Estudiante</button>
+
+<br><br>
+<button class="btn btn-primary" onclick="irMenu()">Ir al menú</button>
+</div>
+
+<!-- MENU -->
+<div id="menu" class="card hidden">
+<h3>Menú</h3>
+<div id="productos" class="menu"></div>
+
+<h3>Total: $<span id="total">0</span></h3>
+
+<button class="btn btn-primary" onclick="confirmar()">Confirmar Pedido</button>
+</div>
+
+<!-- CAJERO -->
+<div id="cajero" class="card hidden">
+<h3>Pedidos</h3>
+<table border="1" width="100%">
+<thead>
+<tr><th>Tipo</th><th>Nombre</th><th>Total</th><th>Acción</th></tr>
+</thead>
+<tbody id="tabla"></tbody>
+</table>
+
+<h3>✔ Entregados</h3>
+<div id="ok"></div>
+
+<h3>✖ No recibidos</h3>
+<div id="no"></div>
+
+<button onclick="volver()">Volver</button>
+</div>
+
+</div>
+
+<script>
+
+// PRODUCTOS (30)
+const productos = Array.from({length:30}, (_,i)=>({
+nombre:"Producto "+(i+1),
+precio:1000+(i*500)
+}));
+
+// COLAS
+let cola = [];
+let entregados = [];
+let noRecibidos = [];
+
+// USUARIO ACTUAL
+let actual = {nombre:"",codigo:"",tipo:"",prioridad:0,total:0,pedido:[]};
+
+// PRIORIDAD
+function setTipo(p,t){
+actual.prioridad=p;
+actual.tipo=t;
+}
+
+// IR MENU
+function irMenu(){
+actual.nombre=document.getElementById("nombre").value;
+actual.codigo=document.getElementById("codigo").value;
+
+if(!actual.nombre || !actual.codigo || !actual.tipo){
+alert("Completa datos"); return;
+}
+
+mostrar("menu");
+renderProductos();
+}
+
+// RENDER PRODUCTOS
+function renderProductos(){
+let html="";
+productos.forEach(p=>{
+html+=`
+<div class="item">
+<h4>${p.nombre}</h4>
+<p>$${p.precio}</p>
+<button onclick="add('${p.nombre}',${p.precio})">Añadir</button>
+</div>`;
+});
+document.getElementById("productos").innerHTML=html;
+}
+
+// AÑADIR
+function add(n,p){
+actual.pedido.push(n);
+actual.total+=p;
+document.getElementById("total").innerText=actual.total;
+}
+
+// CONFIRMAR
+function confirmar(){
+
+if(actual.pedido.length==0){
+alert("Agrega productos"); return;
+}
+
+// INSERTAR EN COLA CON PRIORIDAD
+cola.push({...actual});
+
+// ORDENAR
+cola.sort((a,b)=>a.prioridad-b.prioridad);
+
+alert("Pedido registrado");
+
+// RESET
+actual={nombre:"",codigo:"",tipo:"",prioridad:0,total:0,pedido:[]};
+document.getElementById("nombre").value="";
+document.getElementById("codigo").value="";
+document.getElementById("total").innerText=0;
+
+mostrar("registro");
+}
+
+// VER CAJERO
+function verCajero(){
+mostrar("cajero");
+renderTabla();
+}
+
+// TABLA
+function renderTabla(){
+let html="";
+cola.forEach((p,i)=>{
+html+=`
+<tr>
+<td>${p.tipo}</td>
+<td>${p.nombre}</td>
+<td>$${p.total}</td>
+<td>
+<button class="btn-ok" onclick="procesar(${i},true)">✔</button>
+<button class="btn-no" onclick="procesar(${i},false)">✖</button>
+</td>
+</tr>`;
+});
+document.getElementById("tabla").innerHTML=html;
+
+document.getElementById("ok").innerHTML=
+entregados.map(p=>p.nombre+" $"+p.total).join("<br>");
+
+document.getElementById("no").innerHTML=
+noRecibidos.map(p=>p.nombre+" $"+p.total).join("<br>");
+}
+
+// PROCESAR
+function procesar(i,ok){
+let pedido = cola.splice(i,1)[0];
+
+if(ok){
+entregados.push(pedido);
+}else{
+noRecibidos.push(pedido);
+}
+
+renderTabla();
+}
+
+// VISTAS
+function mostrar(v){
+["registro","menu","cajero"].forEach(x=>{
+document.getElementById(x).classList.add("hidden");
+});
+document.getElementById(v).classList.remove("hidden");
+}
+
+function volver(){
+mostrar("registro");
+}
+
+</script>
+
+</body>
+</html>

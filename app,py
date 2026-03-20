@@ -1,0 +1,65 @@
+from flask import Flask, render_template, request, jsonify
+
+app = Flask(__name__)
+
+# ESTRUCTURAS DE DATOS (COLAS)
+cola = []
+entregados = []
+no_recibidos = []
+
+# PRODUCTOS
+productos = [
+    {"nombre": f"Producto {i+1}", "precio": 1000 + (i * 500)}
+    for i in range(30)
+]
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+
+# AGREGAR PEDIDO (COLA PRIORIDAD)
+@app.route('/api/pedir', methods=['POST'])
+def pedir():
+    global cola
+    data = request.json
+
+    cola.append(data)
+
+    # ORDENAR POR PRIORIDAD
+    cola.sort(key=lambda x: x['prioridad'])
+
+    return jsonify({"status": "ok"})
+
+
+# OBTENER DATOS CAJERO
+@app.route('/api/cajero', methods=['GET'])
+def cajero():
+    return jsonify({
+        "cola": cola,
+        "entregados": entregados,
+        "no_recibidos": no_recibidos
+    })
+
+
+# PROCESAR PEDIDO
+@app.route('/api/procesar', methods=['POST'])
+def procesar():
+    global cola, entregados, no_recibidos
+
+    data = request.json
+    idx = data['index']
+    ok = data['ok']
+
+    pedido = cola.pop(idx)
+
+    if ok:
+        entregados.append(pedido)
+    else:
+        no_recibidos.append(pedido)
+
+    return jsonify({"status": "ok"})
+
+
+if __name__ == '__main__':
+    app.run(debug=True)
